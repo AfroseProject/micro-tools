@@ -87,19 +87,19 @@ export function loadPdfJs(): Promise<PdfJsLib> {
   if (!pdfJsPromise) {
     pdfJsPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      script.src = '/vendor/pdfjs/pdf.min.js';
       script.async = true;
       script.onload = () => {
         const lib = (window as unknown as { pdfjsLib?: PdfJsLib }).pdfjsLib;
         if (!lib) {
-          reject(new Error('PDF.js failed to initialize'));
+          reject(new Error('Local PDF.js engine failed to initialize'));
           return;
         }
-        lib.GlobalWorkerOptions.workerSrc =
-          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        lib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
         resolve(lib);
       };
-      script.onerror = () => reject(new Error('Could not load PDF.js engine from CDN'));
+      script.onerror = () =>
+        reject(new Error('Could not load local /vendor/pdfjs/pdf.min.js'));
       document.head.appendChild(script);
     });
   }

@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "check:gates": "node scripts/check-scale-gates.mjs",
+    "prebuild": "npm run check:gates",  
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

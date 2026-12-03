@@ -1,0 +1,41 @@
+{
+  "gates": [
+    {
+      "id": "GATE_1",
+      "name": "Build & Bundle Split (500+ Tools)",
+      "warnAt": 400,
+      "blockAt": 500,
+      "unlocked": false,
+      "requirements": [
+        "Route new tools (#101+) via standalone lazy loaders or recipe engines",
+        "Cap generateStaticParams() to top 200-500 tools and enable On-Demand ISR",
+        "Split src/config/tools.ts into per-category modules"
+      ]
+    },
+    {
+      "id": "GATE_2",
+      "name": "Edge Catalog, Search API & Recipe Architecture (5,000+ Tools)",
+      "warnAt": 2500,
+      "blockAt": 5000,
+      "unlocked": false,
+      "requirements": [
+        "Move tool catalog out of client JS bundle into Database / Edge KV / sharded JSON",
+        "Switch Cmd+K and AgenticChat to an Edge Search API with offline fallback",
+        "Adopt Core Engines x Parameterized Recipes architecture",
+        "Add LRU cache limit (max 150 pages) to public/sw.js"
+      ]
+    },
+    {
+      "id": "GATE_3",
+      "name": "Multi-Sitemap & ISR Cost Shield (10,000 - 50,000+ Tools)",
+      "warnAt": 10000,
+      "blockAt": 45000,
+      "unlocked": false,
+      "requirements": [
+        "Upgrade src/app/sitemap.ts to Next.js generateSitemaps()",
+        "Enable on-demand/tag-based ISR revalidation to block bot-driven ISR write spikes",
+        "Add automated anti-thin-content validation before indexing new recipes"
+      ]
+    }
+  ]
+}
