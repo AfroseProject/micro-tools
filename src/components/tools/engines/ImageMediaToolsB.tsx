@@ -459,7 +459,7 @@ export default function ImageMediaToolsB({ slug }: { slug: string }) {
             <video src={recBlobUrl} controls className="w-full max-h-80 rounded-2xl border border-slate-800" />
             <a
               href={recBlobUrl}
-              download={`screen-recording-${Date.now()}.webm`}
+              download="screen-recording.webm"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-xs font-semibold text-white"
             >
               <Download className="w-4 h-4" /> Download Recording (.webm)

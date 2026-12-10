@@ -12,6 +12,8 @@ import {
   Mic,
   MicOff,
   Upload,
+  ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface SpeechRecognitionResultItem {
@@ -29,6 +31,7 @@ interface SpeechRecognitionLike {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
+  processLocally?: boolean;
   onresult: ((e: SpeechRecognitionEventLike) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -69,7 +72,7 @@ export default function TextSeoTools({ slug }: { slug: string }) {
   const [sentencesPerPara, setSentencesPerPara] = useState(4);
 
   // #89 Meta Tag & OG Previewer
-  const [metaTitle, setMetaTitle] = useState('QuickTools — 100 Free Client-Side Micro-Tools');
+  const [metaTitle, setMetaTitle] = useState('QuickTools Vault — Zero-Egress Client-Side Tools');
   const [metaDesc, setMetaDesc] = useState(
     'Convert images, merge PDFs, format JSON, generate QR codes, and run calculators 100% locally in your browser.'
   );
@@ -79,14 +82,17 @@ export default function TextSeoTools({ slug }: { slug: string }) {
   // #90 Slug Generator
   const [separator, setSeparator] = useState<'-' | '_'>('-');
 
-  // #92 Text to Speech
+  // #92 Text to Speech (Local OS Voices Only)
   const [rate, setRate] = useState(1);
   const [pitch, setPitch] = useState(1);
   const [speaking, setSpeaking] = useState(false);
+  const [localVoices, setLocalVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedVoiceUri, setSelectedVoiceUri] = useState('');
 
-  // #93 Speech to Text
+  // #93 Speech to Text (Strict On-Device Only)
   const [listening, setListening] = useState(false);
   const [sttError, setSttError] = useState<string | null>(null);
+  const [supportsLocalStt, setSupportsLocalStt] = useState<boolean | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   // #96 Robots.txt Generator
@@ -144,6 +150,57 @@ export default function TextSeoTools({ slug }: { slug: string }) {
       recognitionRef.current?.stop();
     };
   }, []);
+
+  // Strictly filter Text-to-Speech to localService === true voices only (TC-QT-04)
+  useEffect(() => {
+    if (
+      slug !== 'text-to-speech-reader' ||
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window)
+    ) {
+      return;
+    }
+
+    const refreshVoices = () => {
+      const strictlyLocal = window.speechSynthesis
+        .getVoices()
+        .filter((v) => v.localService === true);
+      setLocalVoices(strictlyLocal);
+      if (strictlyLocal.length > 0) {
+        setSelectedVoiceUri((prev) =>
+          strictlyLocal.some((v) => v.voiceURI === prev) ? prev : strictlyLocal[0].voiceURI
+        );
+      } else {
+        setSelectedVoiceUri('');
+      }
+    };
+
+    refreshVoices();
+    window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener('voiceschanged', refreshVoices);
+    };
+  }, [slug]);
+
+  // Strictly verify on-device SpeechRecognition.processLocally support (TC-QT-03)
+  useEffect(() => {
+    if (slug !== 'speech-to-text-dictation' || typeof window === 'undefined') return;
+    const w = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionLike;
+      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+    };
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setSupportsLocalStt(false);
+      return;
+    }
+    try {
+      const probe = new SpeechRec();
+      setSupportsLocalStt('processLocally' in probe);
+    } catch {
+      setSupportsLocalStt(false);
+    }
+  }, [slug]);
 
   // Generate QR code outputs (#98)
   useEffect(() => {
@@ -599,12 +656,25 @@ export default function TextSeoTools({ slug }: { slug: string }) {
     );
   }
 
-  // #92 Text to Speech (TTS)
+  // #92 Text to Speech (TTS) — Local-Only OS Voices (TC-QT-04)
   if (slug === 'text-to-speech-reader') {
     const handleSpeak = () => {
-      if (!text.trim() || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      if (
+        !text.trim() ||
+        localVoices.length === 0 ||
+        typeof window === 'undefined' ||
+        !('speechSynthesis' in window)
+      ) {
+        return;
+      }
+      const chosen =
+        localVoices.find((v) => v.voiceURI === selectedVoiceUri) || localVoices[0];
+      if (!chosen || chosen.localService !== true) return;
+
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
+      utter.voice = chosen;
+      utter.lang = chosen.lang;
       utter.rate = rate;
       utter.pitch = pitch;
       utter.onend = () => setSpeaking(false);
@@ -622,11 +692,48 @@ export default function TextSeoTools({ slug }: { slug: string }) {
 
     return (
       <div className="space-y-5">
+        <div className="flex items-start gap-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3.5 text-xs text-emerald-200">
+          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <span>
+            <strong>Zero-Egress Voice Filter Active:</strong> Only OS voices marked{' '}
+            <code>localService === true</code> are loaded. Cloud and remote browser voices are
+            blocked.
+          </span>
+        </div>
+
+        {localVoices.length === 0 ? (
+          <div className="flex items-start gap-2.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 text-xs text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <span>
+              No offline OS voices (<code>localService === true</code>) were detected in this
+              browser. To uphold our zero-upload guarantee, remote cloud voices are disabled.
+              Install an offline speech voice in Windows/macOS settings to enable local playback.
+            </span>
+          </div>
+        ) : (
+          <div>
+            <label className="block text-xs text-slate-400 mb-1.5">
+              Verified Local OS Voice ({localVoices.length} available offline)
+            </label>
+            <select
+              value={selectedVoiceUri}
+              onChange={(e) => setSelectedVoiceUri(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white"
+            >
+              {localVoices.map((v) => (
+                <option key={v.voiceURI} value={v.voiceURI}>
+                  {v.name} ({v.lang}) — Local
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <textarea
           rows={6}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Type text to read aloud using your browser's speech engine..."
+          placeholder="Type text to read aloud using a verified on-device OS voice..."
           className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-2xl p-4 text-sm text-white focus:outline-none"
         />
         <div className="grid sm:grid-cols-2 gap-4">
@@ -657,12 +764,15 @@ export default function TextSeoTools({ slug }: { slug: string }) {
         </div>
         <div className="flex gap-3">
           <button
+            type="button"
             onClick={handleSpeak}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition"
+            disabled={localVoices.length === 0 || !text.trim()}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-semibold text-white transition"
           >
-            <Volume2 className="w-4 h-4" /> {speaking ? 'Restart Speech' : 'Read Aloud'}
+            <Volume2 className="w-4 h-4" /> {speaking ? 'Restart Speech' : 'Read Aloud (Local)'}
           </button>
           <button
+            type="button"
             onClick={handleStop}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 transition"
           >
@@ -673,7 +783,7 @@ export default function TextSeoTools({ slug }: { slug: string }) {
     );
   }
 
-  // #93 Speech to Text Dictation
+  // #93 Speech to Text Dictation — Strict On-Device Only (TC-QT-03)
   if (slug === 'speech-to-text-dictation') {
     const toggleListening = () => {
       if (listening) {
@@ -687,15 +797,16 @@ export default function TextSeoTools({ slug }: { slug: string }) {
         webkitSpeechRecognition?: new () => SpeechRecognitionLike;
       };
       const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
-      if (!SpeechRec) {
+      if (!SpeechRec || !supportsLocalStt) {
         setSttError(
-          'Your browser does not support the Web Speech Recognition API. Try Chrome or Edge.'
+          'Blocked by Zero-Egress Policy: this browser does not support on-device SpeechRecognition.processLocally = true. Cloud audio recognition is permanently disabled.'
         );
         return;
       }
 
       setSttError(null);
       const rec = new SpeechRec();
+      rec.processLocally = true;
       rec.continuous = true;
       rec.interimResults = true;
       rec.lang = 'en-US';
@@ -707,7 +818,9 @@ export default function TextSeoTools({ slug }: { slug: string }) {
         setText(transcript.trim());
       };
       rec.onerror = (e) => {
-        setSttError(`Microphone error: ${e.error}`);
+        setSttError(
+          `On-device recognition error (${e.error}). Ensure your browser offline speech pack is installed.`
+        );
         setListening(false);
       };
       rec.onend = () => setListening(false);
@@ -718,20 +831,44 @@ export default function TextSeoTools({ slug }: { slug: string }) {
 
     return (
       <div className="space-y-4">
+        <div className="flex items-start gap-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3.5 text-xs text-emerald-200">
+          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <span>
+            <strong>Zero-Egress Dictation Guard:</strong> Cloud-backed Web Speech API is disabled.
+            Dictation runs exclusively when the browser supports local on-device{' '}
+            <code>SpeechRecognition.processLocally = true</code>.
+          </span>
+        </div>
+
+        {supportsLocalStt === false && (
+          <div className="flex items-start gap-2.5 bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs p-4 rounded-2xl">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            <span>
+              <strong>On-Device Speech Unavailable in This Browser:</strong> Standard Web Speech
+              recognition streams microphone audio to external vendor servers, so it is blocked
+              here to keep your <code>0 Bytes Uploaded</code> guarantee intact. Use Chrome/Edge
+              139+ with an offline language pack installed, or type/paste notes manually below.
+            </span>
+          </div>
+        )}
+
         {sttError && (
           <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs p-3 rounded-xl">
             {sttError}
           </div>
         )}
+
         <div className="flex flex-wrap gap-3">
           <button
+            type="button"
             onClick={toggleListening}
-            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold text-white transition ${
+            disabled={!supportsLocalStt}
+            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold text-white transition disabled:opacity-40 ${
               listening ? 'bg-rose-600 hover:bg-rose-500' : 'bg-indigo-600 hover:bg-indigo-500'
             }`}
           >
             {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-            {listening ? 'Stop Dictation' : 'Start Microphone Dictation'}
+            {listening ? 'Stop On-Device Dictation' : 'Start On-Device Dictation'}
           </button>
           <CopyBtn copied={copied} onClick={() => copyText(text)} />
         </div>
@@ -739,7 +876,7 @@ export default function TextSeoTools({ slug }: { slug: string }) {
           rows={7}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Spoken transcript will appear here..."
+          placeholder="On-device transcript (or manual notes) will appear here..."
           className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-2xl p-4 text-sm text-white focus:outline-none"
         />
       </div>

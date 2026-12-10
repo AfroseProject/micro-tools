@@ -49,14 +49,13 @@ export default function Navbar() {
               <Search className="w-4 h-4" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => setChatOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 hover:text-white text-xs font-semibold transition"
-            >
-              <Bot className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">AI Finder</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setChatOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 hover:text-white text-xs font-semibold transition">
+                <Bot className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Workflow Finder</span>
+              </button>
 
             <Link
               href="/#tools"

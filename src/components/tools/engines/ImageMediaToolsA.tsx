@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import JSZip from 'jszip';
-import { Upload, Download, Copy, Check, RefreshCw } from 'lucide-react';
+import { Upload, Download, Copy, Check } from 'lucide-react';
 import { downloadBlob } from '@/components/tools/engines/pdfHelpers';
 
 function loadImageElement(src: string): Promise<HTMLImageElement> {

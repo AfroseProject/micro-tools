@@ -1,18 +1,15 @@
 import { notFound } from 'next/navigation';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import Navbar from '@/components/Navbar';
-import SocialShareBar from '@/components/tools/SocialShareBar';
-import ToolComments from '@/components/tools/ToolComments';
 import ToolWorkspace from '@/components/tools/ToolWorkspace';
 import ToolActionBar from '@/components/tools/ToolActionBar';
 import ToolKpiBar from '@/components/tools/ToolKpiBar';
 import { TOOLS } from '@/config/tools';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
 
-export function generateStaticParams() {
-  return TOOLS.map((tool) => ({ slug: tool.slug }));
-}
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({
   params,
@@ -23,8 +20,8 @@ export async function generateMetadata({
   const tool = TOOLS.find((t) => t.slug === slug);
   if (!tool) return { title: 'Tool Not Found' };
 
-  const title = `${tool.name} — Free Client-Side Tool`;
-  const description = `${tool.description}. Runs 100% locally in your browser via ${tool.tech} with 0 bytes uploaded.`;
+  const title = `${tool.name} — Zero-Egress Browser-Local Tool`;
+  const description = `${tool.description}. Enforced by strict browser CSP (connect-src 'self') via ${tool.tech} with 0 bytes uploaded.`;
 
   return {
     title,
@@ -33,14 +30,14 @@ export async function generateMetadata({
       canonical: `/tools/${tool.slug}`,
     },
     openGraph: {
-      title: `${tool.name} | QuickTools`,
+      title: `${tool.name} | QuickTools Vault`,
       description,
       url: `/tools/${tool.slug}`,
       type: 'website',
     },
     twitter: {
       card: 'summary_large_image',
-      title: `${tool.name} | QuickTools`,
+      title: `${tool.name} | QuickTools Vault`,
       description,
     },
   };
@@ -54,6 +51,8 @@ export default async function ToolPage({
   const { slug } = await params;
   const tool = TOOLS.find((t) => t.slug === slug);
   if (!tool) notFound();
+
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   const relatedTools = TOOLS.filter(
     (t) => t.category === tool.category && t.slug !== tool.slug
@@ -75,6 +74,7 @@ export default async function ToolPage({
 
       <script
         type="application/ld+json"
+        nonce={nonce}
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
@@ -96,14 +96,19 @@ export default async function ToolPage({
             <h1 className="text-2xl sm:text-3xl font-black text-white">{tool.name}</h1>
             <p className="text-sm text-slate-400">{tool.description}</p>
           </div>
-          <ToolActionBar slug={tool.slug} name={tool.name} category={tool.category} description={tool.description} tech={tool.tech} />
+          <ToolActionBar
+            slug={tool.slug}
+            name={tool.name}
+            category={tool.category}
+            description={tool.description}
+            tech={tool.tech}
+          />
         </div>
 
         <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
           <ToolWorkspace tool={tool} />
         </div>
 
-        {/* Bottom Per-Tool KPI Telemetry Strip */}
         <ToolKpiBar
           slug={tool.slug}
           name={tool.name}
@@ -111,16 +116,15 @@ export default async function ToolPage({
           tech={tool.tech}
         />
 
-        {/* Multi-Platform Social Share Bar */}
-        <SocialShareBar
-          slug={tool.slug}
-          name={tool.name}
-          description={tool.description}
-        />
-
-        {/* Per-Tool Discussion & Comment Section */}
-        <ToolComments slug={tool.slug} toolName={tool.name} />
-
+        <section className="bg-emerald-950/20 border border-emerald-500/25 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="inline-flex items-center gap-2 text-emerald-300 font-semibold">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>Zero-External-Egress Route Isolation Active</span>
+          </div>
+          <span className="text-slate-400 font-mono text-[11px]">
+            CSP: connect-src &apos;self&apos; • No third-party scripts, embeds, or external trackers
+          </span>
+        </section>
 
         <section className="pt-6 border-t border-slate-800/80 space-y-4">
           <h2 className="text-sm font-bold text-slate-300">More in {tool.category}</h2>

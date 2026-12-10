@@ -69,7 +69,7 @@ async function digestBuffer(
   return new Uint8Array(hashBuf);
 }
 
-// Pure RFC 1321 MD5 for UTF-8 strings and binary files
+// Pure-TypeScript RFC 1321 MD5 implementation (SubtleCrypto does not support MD5)
 const MD5_SHIFTS = [
   7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
   5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
@@ -212,7 +212,7 @@ export default function CryptoSecurityTools({ slug }: { slug: string }) {
   const [generatedPw, setGeneratedPw] = useState('');
 
   // #62 & #63 Hashes
-  const [hashInput, setHashInput] = useState('Hello QuickTools');
+  const [hashInput, setHashInput] = useState('Hello QuickTools Vault');
   const [hashFileName, setHashFileName] = useState<string | null>(null);
   const [shaHashes, setShaHashes] = useState({ sha256: '', sha384: '', sha512: '' });
   const [legacyHashes, setLegacyHashes] = useState({ md5: '', sha1: '' });
@@ -349,7 +349,7 @@ export default function CryptoSecurityTools({ slug }: { slug: string }) {
     };
   }, [slug, hashInput, hashFileName]);
 
-  // #63 MD5 / SHA-1
+  // #63 MD5 / SHA-1 (Legacy Checksums)
   useEffect(() => {
     if (slug !== 'md5-sha1-generator' || hashFileName) return;
     let active = true;
@@ -530,19 +530,19 @@ export default function CryptoSecurityTools({ slug }: { slug: string }) {
 
         <div className="space-y-3">
           <HashRow
-            label="SHA-256"
+            label="SHA-256 (SubtleCrypto)"
             value={shaHashes.sha256}
             copied={copiedKey === 'sha256'}
             onCopy={() => copyValue(shaHashes.sha256, 'sha256')}
           />
           <HashRow
-            label="SHA-384"
+            label="SHA-384 (SubtleCrypto)"
             value={shaHashes.sha384}
             copied={copiedKey === 'sha384'}
             onCopy={() => copyValue(shaHashes.sha384, 'sha384')}
           />
           <HashRow
-            label="SHA-512"
+            label="SHA-512 (SubtleCrypto)"
             value={shaHashes.sha512}
             copied={copiedKey === 'sha512'}
             onCopy={() => copyValue(shaHashes.sha512, 'sha512')}
@@ -552,7 +552,7 @@ export default function CryptoSecurityTools({ slug }: { slug: string }) {
     );
   }
 
-  // #63 MD5 / SHA-1 Generator
+  // #63 MD5 / SHA-1 Legacy Checksum Generator (TC-QT-06)
   if (slug === 'md5-sha1-generator') {
     const handleFile = async (file: File | undefined) => {
       if (!file) return;
@@ -565,11 +565,22 @@ export default function CryptoSecurityTools({ slug }: { slug: string }) {
 
     return (
       <div className="space-y-5">
+        <div className="flex items-start gap-2.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3.5 text-xs text-amber-200">
+          <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <span>
+            <strong>Legacy Checksum Only — Not for Security:</strong> MD5 is computed via a local
+            pure-TypeScript RFC 1321 implementation (Web Crypto <code>SubtleCrypto</code> excludes
+            MD5); SHA-1 uses <code>SubtleCrypto</code>. Both algorithms are cryptographically broken
+            and must not be used for passwords, signatures, or security proofs—use{' '}
+            <strong>SHA-256/512</strong> or <strong>Bcrypt</strong> instead.
+          </span>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-slate-400">
             {hashFileName
               ? `Hashing file: ${hashFileName}`
-              : 'For checksums and legacy compatibility (not for password storage)'}
+              : 'For file integrity checksums and legacy compatibility only'}
           </span>
           <div className="flex gap-2">
             {hashFileName && (
@@ -596,20 +607,20 @@ export default function CryptoSecurityTools({ slug }: { slug: string }) {
             rows={4}
             value={hashInput}
             onChange={(e) => setHashInput(e.target.value)}
-            placeholder="Enter string to hash..."
+            placeholder="Enter string to compute legacy checksums..."
             className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-2xl p-4 text-sm font-mono text-white focus:outline-none"
           />
         )}
 
         <div className="space-y-3">
           <HashRow
-            label="MD5 (128-bit)"
+            label="MD5 (128-bit • Pure-TS RFC 1321 — Legacy Checksum Only)"
             value={legacyHashes.md5}
             copied={copiedKey === 'md5'}
             onCopy={() => copyValue(legacyHashes.md5, 'md5')}
           />
           <HashRow
-            label="SHA-1 (160-bit)"
+            label="SHA-1 (160-bit • SubtleCrypto — Legacy Checksum Only)"
             value={legacyHashes.sha1}
             copied={copiedKey === 'sha1'}
             onCopy={() => copyValue(legacyHashes.sha1, 'sha1')}

@@ -1,12 +1,11 @@
-const CACHE_NAME = 'quicktools-offline-v1';
+const CACHE_NAME = 'quicktools-vault-offline-v2';
 
 const CORE_PRECACHE = [
   '/',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',
-  '/vendor/pdfjs/pdf.min.js',
-  '/vendor/pdfjs/pdf.worker.min.js',
+  '/vendor/pdfjs/pdf.worker.min.mjs',
 ];
 
 self.addEventListener('install', (event) => {

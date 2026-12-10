@@ -19,7 +19,7 @@ import {
   downloadBytes,
   downloadBlob,
   sanitizeWinAnsi,
-  loadPdfJs,
+  openSafePdfDocument,
 } from '@/components/tools/engines/pdfHelpers';
 
 interface RedactionBox {
@@ -53,7 +53,7 @@ export default function PdfToolsB({ slug }: { slug: string }) {
 
   // #30 Markdown to PDF/HTML
   const [mdText, setMdText] = useState(
-    '# Project Proposal\n\nPrepared locally using **QuickTools**.\n\n## Key Deliverables\n\n- 100% client-side execution\n- Zero server storage\n- Instant print & PDF export\n'
+    '# Project Proposal\n\nPrepared locally using **QuickTools Vault**.\n\n## Key Deliverables\n\n- 100% client-side execution\n- Zero server storage\n- Instant print & PDF export\n'
   );
 
   // #31 TXT / CSV to PDF
@@ -548,7 +548,7 @@ export default function PdfToolsB({ slug }: { slug: string }) {
     );
   }
 
-  // #33 Extract Text from PDF
+  // #33 Extract Text from PDF — Hardened pdfjs-dist@6.5.438 (isEvalSupported: false)
   if (slug === 'extract-text-from-pdf') {
     const extractPdfText = async (file: File | undefined) => {
       if (!file) return;
@@ -558,8 +558,7 @@ export default function PdfToolsB({ slug }: { slug: string }) {
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
         try {
-          const pdfjsLib = await loadPdfJs();
-          const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+          const pdf = await openSafePdfDocument(bytes);
           const chunks: string[] = [];
           for (let p = 1; p <= pdf.numPages; p++) {
             const page = await pdf.getPage(p);
@@ -568,14 +567,15 @@ export default function PdfToolsB({ slug }: { slug: string }) {
             chunks.push(`--- Page ${p} ---\n${line}`);
           }
           setExtractedText(chunks.join('\n\n'));
-          setStatus(`Extracted text from ${pdf.numPages} page(s).`);
+          setStatus(`Extracted text from ${pdf.numPages} page(s) locally (isEvalSupported: false).`);
         } catch {
-          // Offline fallback: scan raw ASCII text literals inside PDF parentheses
+          // Local fallback: scan raw ASCII text literals inside PDF parentheses
           const rawStr = new TextDecoder('latin1').decode(bytes);
           const literalMatches = rawStr.match(/\(([^()\\]{3,})\)/g) || [];
           const fallback = literalMatches.map((m) => m.slice(1, -1)).join(' ');
           setExtractedText(
-            fallback || 'No uncompressed text found. Connect online for compressed PDF stream decoding.'
+            fallback ||
+              'No extractable text layer found locally. The PDF may be password-protected, corrupted, or scanned as images.'
           );
         }
       } catch {
@@ -955,7 +955,13 @@ export default function PdfToolsB({ slug }: { slug: string }) {
           borderWidth: 1.5,
         });
 
-        const drawCentered = (txt: string, yPos: number, size: number, f = regular, col = rgb(0.1, 0.12, 0.2)) => {
+        const drawCentered = (
+          txt: string,
+          yPos: number,
+          size: number,
+          f = regular,
+          col = rgb(0.1, 0.12, 0.2)
+        ) => {
           const safe = sanitizeWinAnsi(txt);
           const w = f.widthOfTextAtSize(safe, size);
           page.drawText(safe, { x: (841.89 - w) / 2, y: yPos, size, font: f, color: col });

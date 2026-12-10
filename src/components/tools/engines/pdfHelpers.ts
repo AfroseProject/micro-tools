@@ -6,6 +6,7 @@ export interface PdfJsViewport {
 export interface PdfJsPage {
   getViewport: (opts: { scale: number }) => PdfJsViewport;
   render: (opts: {
+    canvas: HTMLCanvasElement;
     canvasContext: CanvasRenderingContext2D;
     viewport: PdfJsViewport;
   }) => { promise: Promise<void> };
@@ -19,7 +20,10 @@ export interface PdfJsDocument {
 
 export interface PdfJsLib {
   GlobalWorkerOptions: { workerSrc: string };
-  getDocument: (src: { data: Uint8Array }) => { promise: Promise<PdfJsDocument> };
+  getDocument: (src: {
+    data: Uint8Array;
+    isEvalSupported: false;
+  }) => { promise: Promise<PdfJsDocument> };
 }
 
 export function sanitizeWinAnsi(text: string): string {
@@ -81,27 +85,20 @@ export function loadPdfJs(): Promise<PdfJsLib> {
   if (typeof window === 'undefined') {
     return Promise.reject(new Error('Browser environment required'));
   }
-  const w = window as unknown as { pdfjsLib?: PdfJsLib };
-  if (w.pdfjsLib) return Promise.resolve(w.pdfjsLib);
 
   if (!pdfJsPromise) {
-    pdfJsPromise = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = '/vendor/pdfjs/pdf.min.js';
-      script.async = true;
-      script.onload = () => {
-        const lib = (window as unknown as { pdfjsLib?: PdfJsLib }).pdfjsLib;
-        if (!lib) {
-          reject(new Error('Local PDF.js engine failed to initialize'));
-          return;
-        }
-        lib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
-        resolve(lib);
-      };
-      script.onerror = () =>
-        reject(new Error('Could not load local /vendor/pdfjs/pdf.min.js'));
-      document.head.appendChild(script);
+    pdfJsPromise = import('pdfjs-dist').then((mod) => {
+      const lib = mod as unknown as PdfJsLib;
+      lib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+      return lib;
     });
   }
+
   return pdfJsPromise;
+}
+
+export async function openSafePdfDocument(bytes: Uint8Array): Promise<PdfJsDocument> {
+  const pdfjsLib = await loadPdfJs();
+  // Explicitly disable eval() font execution (CVE-2024-4367 defense-in-depth)
+  return pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
 }

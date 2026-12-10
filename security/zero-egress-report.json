@@ -1,0 +1,13 @@
+{
+  "auditId": "AS-QT-07 / QT-G5",
+  "generatedAt": "2026-12-10T16:18:02.683Z",
+  "routesAudited": 101,
+  "toolRoutesAudited": 100,
+  "externalRequestCount": 0,
+  "externalRequests": [],
+  "missingCspCount": 0,
+  "missingCspRoutes": [],
+  "pageErrorCount": 0,
+  "pageErrors": [],
+  "verdict": "PASS"
+}

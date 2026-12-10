@@ -28,7 +28,7 @@ const STOP_WORDS = new Set([
   'please', 'help', 'using', 'use', 'from', 'into', 'make', 'get', 'find', 'best',
 ]);
 
-// Domain intent expansion so natural language maps accurately across 100 -> 1,000+ tools
+// Domain intent expansion so natural language maps accurately across 100 -> 300 tools
 const SYNONYMS: Record<string, string[]> = {
   combine: ['merge', 'merger', 'join', 'sprite'],
   join: ['merge', 'merger'],
@@ -226,6 +226,12 @@ const WELCOME_MSG: ChatMessage = {
   text: `Tell me what you're trying to do in plain English. I'll scan all ${TOOLS.length} local tools instantly and pick the exact tool—or multi-step workflow—for you.`,
 };
 
+let chatMsgSeq = 0;
+function nextChatId(prefix: 'u' | 'a'): string {
+  chatMsgSeq += 1;
+  return `${prefix}-${chatMsgSeq}`;
+}
+
 export default function AgenticChat({
   open,
   onOpenChange,
@@ -254,14 +260,14 @@ export default function AgenticChat({
     if (!trimmed) return;
 
     const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
+      id: nextChatId('u'),
       role: 'user',
       text: trimmed,
     };
 
     const result = runAgenticSearch(trimmed);
     const agentMsg: ChatMessage = {
-      id: `a-${Date.now() + 1}`,
+      id: nextChatId('a'),
       role: 'agent',
       text: result.text,
       tools: result.tools,
@@ -288,12 +294,12 @@ export default function AgenticChat({
           className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 pl-4 pr-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-2xl shadow-indigo-950/80 border border-indigo-400/40 transition hover:scale-[1.02]"
         >
           <Bot className="w-4 h-4" />
-          <span>Ask Tool Agent</span>
+          <span>Workflow Finder</span>
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
         </button>
       )}
 
-      {/* Agentic Chat Drawer */}
+      {/* Local Command & Workflow Finder Drawer */}
       {open && (
         <div className="fixed bottom-5 right-5 z-50 w-[calc(100vw-2.5rem)] sm:w-[420px] max-h-[82vh] bg-slate-900 border border-slate-700/90 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
           {/* Header */}
@@ -304,13 +310,13 @@ export default function AgenticChat({
               </div>
               <div>
                 <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                  QuickTools AI Finder
+                  Instant Local Command &amp; Workflow Finder
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
                     Local
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  Instant semantic router • {TOOLS.length} tools indexed
+                  &lt;5 ms client-side fuzzy index • {TOOLS.length} tools indexed
                 </div>
               </div>
             </div>

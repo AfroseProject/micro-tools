@@ -40,3 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Security & Playwright local artifacts
+security/*.har
+test-results/
+playwright-report/

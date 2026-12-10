@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { getSiteUrl } from '@/config/site';
 import './globals.css';
+import Footer from '@/components/Footer';
 
 export const viewport: Viewport = {
   themeColor: '#020617',
@@ -44,7 +45,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="bg-slate-950 text-slate-100 antialiased">{children}</body>
+      <body className="bg-slate-950 text-slate-100 antialiased min-h-screen flex flex-col">
+      <div className="flex-1 flex flex-col">{children}</div>
+      <Footer />
+    </body>
     </html>
   );
 }

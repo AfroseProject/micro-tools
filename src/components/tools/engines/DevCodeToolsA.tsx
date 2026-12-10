@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Papa from 'papaparse';
 import cronstrue from 'cronstrue';
 import { Copy, Check, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react';
@@ -262,6 +262,13 @@ export default function DevCodeToolsA({ slug }: { slug: string }) {
   const [jwtToken, setJwtToken] = useState(
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyXzEwMSIsIm5hbWUiOiJRdWlja1Rvb2xzIERldiIsInJvbGUiOiJhZG1pbiIsImlhdCI6MTczMjM3NzYwMCwiZXhwIjoxODkzNDU2MDAwfQ.signature_placeholder'
   );
+  const [jwtCheckedAt, setJwtCheckedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (slug === 'jwt-decoder') {
+      setJwtCheckedAt(Date.now());
+    }
+  }, [slug]);
 
   // #38 Regex Tester
   const [regexPattern, setRegexPattern] = useState('\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}\\b');
@@ -412,7 +419,8 @@ export default function DevCodeToolsA({ slug }: { slug: string }) {
     }
 
     const expVal = typeof payloadObj?.exp === 'number' ? payloadObj.exp : null;
-    const isExpired = expVal !== null ? expVal * 1000 < Date.now() : null;
+    const isExpired =
+      expVal !== null && jwtCheckedAt !== null ? expVal * 1000 < jwtCheckedAt : null;
 
     return (
       <div className="space-y-5">
@@ -421,7 +429,10 @@ export default function DevCodeToolsA({ slug }: { slug: string }) {
           <textarea
             rows={4}
             value={jwtToken}
-            onChange={(e) => setJwtToken(e.target.value)}
+            onChange={(e) => {
+              setJwtToken(e.target.value);
+              setJwtCheckedAt(Date.now());
+            }}
             className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-2xl p-4 text-xs font-mono text-amber-300 break-all focus:outline-none"
           />
         </div>
@@ -432,7 +443,7 @@ export default function DevCodeToolsA({ slug }: { slug: string }) {
           </div>
         ) : (
           <>
-            {expVal !== null && (
+            {expVal !== null && isExpired !== null && (
               <div
                 className={`text-xs font-semibold px-3.5 py-2.5 rounded-xl border ${
                   isExpired

@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { PDFDocument, StandardFonts, rgb, degrees } from 'pdf-lib';
 import JSZip from 'jszip';
+import { encryptPDF } from '@pdfsmaller/pdf-encrypt';
+import { decryptPDF } from '@pdfsmaller/pdf-decrypt';
 import {
   Upload,
   Download,
@@ -13,13 +15,15 @@ import {
   Lock,
   Unlock,
   Loader2,
+  ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   downloadBytes,
   downloadBlob,
   parsePageRange,
   sanitizeWinAnsi,
-  loadPdfJs,
+  openSafePdfDocument,
 } from '@/components/tools/engines/pdfHelpers';
 
 interface PageOrderItem {
@@ -69,10 +73,14 @@ export default function PdfToolsA({ slug }: { slug: string }) {
   const [imgScale, setImgScale] = useState<number>(1.5);
   const [renderedImages, setRenderedImages] = useState<RenderedPageImage[]>([]);
 
-  // #28 PDF Password Protector / AES-GCM Vault Wrapper
+  // #28 Standard PDF Password Protect (Acrobat AES-256) vs Local .qtvault (AES-256-GCM)
+  const [protectFormat, setProtectFormat] = useState<'standard-pdf' | 'qtvault'>('standard-pdf');
   const [lockMode, setLockMode] = useState<'encrypt' | 'decrypt'>('encrypt');
   const [lockPass, setLockPass] = useState('');
-  const [ownerNotice, setOwnerNotice] = useState('Protected — Authorized Viewing Only');
+  const [ownerPass, setOwnerPass] = useState('');
+  const [allowPrinting, setAllowPrinting] = useState(true);
+  const [allowCopying, setAllowCopying] = useState(false);
+  const [allowModifying, setAllowModifying] = useState(false);
 
   const inspectSinglePdf = async (file: File | undefined) => {
     if (!file) return;
@@ -603,7 +611,7 @@ export default function PdfToolsA({ slug }: { slug: string }) {
     );
   }
 
-  // #26 PDF to Images (JPG/PNG)
+  // #26 PDF to Images (JPG/PNG) — Hardened pdfjs-dist@6.5.438 (isEvalSupported: false)
   if (slug === 'pdf-to-images') {
     const renderAllPages = async () => {
       if (!singleFile) return;
@@ -611,9 +619,8 @@ export default function PdfToolsA({ slug }: { slug: string }) {
       setError(null);
       setRenderedImages([]);
       try {
-        const pdfjsLib = await loadPdfJs();
         const bytes = new Uint8Array(await singleFile.arrayBuffer());
-        const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+        const pdf = await openSafePdfDocument(bytes);
         const results: RenderedPageImage[] = [];
 
         for (let p = 1; p <= pdf.numPages; p++) {
@@ -628,7 +635,7 @@ export default function PdfToolsA({ slug }: { slug: string }) {
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
           }
-          await page.render({ canvasContext: ctx, viewport }).promise;
+          await page.render({ canvas, canvasContext: ctx, viewport }).promise;
           results.push({
             page: p,
             dataUrl: canvas.toDataURL(`image/${imgFormat}`, 0.92),
@@ -863,8 +870,8 @@ export default function PdfToolsA({ slug }: { slug: string }) {
     );
   }
 
-  // #28 PDF Permission Metadata & AES-256-GCM Password Locker
-  const deriveKey = async (password: string, salt: Uint8Array) => {
+  // #28 Standard PDF Password Protect (Acrobat-Compatible AES-256) + Local .qtvault (AES-256-GCM)
+  const deriveVaultKey = async (password: string, salt: Uint8Array) => {
     const enc = new TextEncoder().encode(password);
     const keyBuf = new Uint8Array(enc.byteLength);
     keyBuf.set(enc);
@@ -883,70 +890,96 @@ export default function PdfToolsA({ slug }: { slug: string }) {
     );
   };
 
-  const runPdfVault = async () => {
+  const runPdfProtection = async () => {
     if (!singleFile || !lockPass) {
       setError('Upload a file and enter a password.');
       return;
     }
     setBusy(true);
     setError(null);
+    setStatus(null);
+
     try {
-      if (lockMode === 'encrypt') {
-        // Stamp restriction notice into PDF metadata first, then encrypt with AES-256-GCM
-        const doc = await PDFDocument.load(await singleFile.arrayBuffer(), {
-          ignoreEncryption: true,
-        });
-        doc.setSubject(sanitizeWinAnsi(ownerNotice));
-        doc.setProducer('QuickTools AES-256-GCM Vault');
-        const cleanPdf = await doc.save();
+      const rawBytes = new Uint8Array(await singleFile.arrayBuffer());
 
-        const salt = crypto.getRandomValues(new Uint8Array(16));
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const key = await deriveKey(lockPass, salt);
-
-        const pdfCopy = new Uint8Array(cleanPdf.byteLength);
-        pdfCopy.set(cleanPdf);
-        const ivCopy = new Uint8Array(iv.byteLength);
-        ivCopy.set(iv);
-
-        const cipher = new Uint8Array(
-          await crypto.subtle.encrypt({ name: 'AES-GCM', iv: ivCopy.buffer }, key, pdfCopy.buffer)
-        );
-        const packed = new Uint8Array(28 + cipher.byteLength);
-        packed.set(salt, 0);
-        packed.set(iv, 16);
-        packed.set(cipher, 28);
-        downloadBytes(packed, `${singleFile.name}.locked`, 'application/octet-stream');
-        setStatus('Encrypted PDF with AES-256-GCM. Use Decrypt tab with the same password to restore.');
+      if (protectFormat === 'standard-pdf') {
+        if (lockMode === 'encrypt') {
+          const encrypted = await encryptPDF(rawBytes, lockPass, {
+            ownerPassword: ownerPass.trim() || lockPass,
+            algorithm: 'AES-256',
+            allowPrinting,
+            allowCopying,
+            allowModifying,
+          });
+          const baseName = singleFile.name.replace(/\.pdf$/i, '');
+          downloadBytes(encrypted, `${baseName}-protected.pdf`, 'application/pdf');
+          setStatus(
+            'Exported standard ISO 32000-2 AES-256 password-protected PDF. Opens natively in Adobe Acrobat, Chrome, Edge, and Preview.'
+          );
+        } else {
+          const decrypted = await decryptPDF(rawBytes, lockPass);
+          const baseName = singleFile.name.replace(/-protected\.pdf$/i, '').replace(/\.pdf$/i, '');
+          downloadBytes(decrypted, `${baseName}-unlocked.pdf`, 'application/pdf');
+          setStatus('Removed PDF password protection and downloaded unlocked PDF.');
+        }
       } else {
-        const raw = new Uint8Array(await singleFile.arrayBuffer());
-        if (raw.byteLength <= 28) throw new Error('Invalid locked file.');
-        const salt = raw.slice(0, 16);
-        const iv = raw.slice(16, 28);
-        const cipher = raw.slice(28);
-        const key = await deriveKey(lockPass, salt);
+        if (lockMode === 'encrypt') {
+          const salt = crypto.getRandomValues(new Uint8Array(16));
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const key = await deriveVaultKey(lockPass, salt);
 
-        const ivCopy = new Uint8Array(iv.byteLength);
-        ivCopy.set(iv);
-        const cipherCopy = new Uint8Array(cipher.byteLength);
-        cipherCopy.set(cipher);
+          const plainCopy = new Uint8Array(rawBytes.byteLength);
+          plainCopy.set(rawBytes);
+          const ivCopy = new Uint8Array(iv.byteLength);
+          ivCopy.set(iv);
 
-        const plain = new Uint8Array(
-          await crypto.subtle.decrypt(
-            { name: 'AES-GCM', iv: ivCopy.buffer },
-            key,
-            cipherCopy.buffer
-          )
-        );
-        const restoredName = singleFile.name.replace(/\.locked$/, '') || 'unlocked.pdf';
-        downloadBytes(plain, restoredName, 'application/pdf');
-        setStatus('Decrypted and restored original PDF.');
+          const cipher = new Uint8Array(
+            await crypto.subtle.encrypt(
+              { name: 'AES-GCM', iv: ivCopy.buffer },
+              key,
+              plainCopy.buffer
+            )
+          );
+          const packed = new Uint8Array(28 + cipher.byteLength);
+          packed.set(salt, 0);
+          packed.set(iv, 16);
+          packed.set(cipher, 28);
+          downloadBytes(packed, `${singleFile.name}.qtvault`, 'application/octet-stream');
+          setStatus(
+            'Encrypted into a .qtvault AES-256-GCM archive. Decrypt locally here using the Unlock tab and the same passphrase.'
+          );
+        } else {
+          if (rawBytes.byteLength <= 28) throw new Error('Invalid .qtvault file.');
+          const salt = rawBytes.slice(0, 16);
+          const iv = rawBytes.slice(16, 28);
+          const cipher = rawBytes.slice(28);
+          const key = await deriveVaultKey(lockPass, salt);
+
+          const ivCopy = new Uint8Array(iv.byteLength);
+          ivCopy.set(iv);
+          const cipherCopy = new Uint8Array(cipher.byteLength);
+          cipherCopy.set(cipher);
+
+          const plain = new Uint8Array(
+            await crypto.subtle.decrypt(
+              { name: 'AES-GCM', iv: ivCopy.buffer },
+              key,
+              cipherCopy.buffer
+            )
+          );
+          const restoredName =
+            singleFile.name.replace(/\.(qtvault|locked)$/i, '') || 'unlocked.pdf';
+          downloadBytes(plain, restoredName, 'application/pdf');
+          setStatus(`Decrypted .qtvault container and restored ${restoredName}.`);
+        }
       }
-    } catch {
+    } catch (err) {
       setError(
-        lockMode === 'decrypt'
-          ? 'Decryption failed — check your password or ensure you uploaded a .locked file.'
-          : 'Encryption failed.'
+        err instanceof Error && err.message
+          ? err.message
+          : lockMode === 'decrypt'
+          ? 'Decryption failed — check your password and selected format.'
+          : 'Encryption failed. Ensure you are running on HTTPS or localhost (Web Crypto required).'
       );
     } finally {
       setBusy(false);
@@ -955,8 +988,69 @@ export default function PdfToolsA({ slug }: { slug: string }) {
 
   return (
     <div className="space-y-5">
+      {/* Format Selector: Standard Acrobat PDF vs .qtvault */}
+      <div className="grid sm:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            setProtectFormat('standard-pdf');
+            setSingleFile(null);
+            setError(null);
+            setStatus(null);
+          }}
+          className={`text-left rounded-2xl p-4 border transition ${
+            protectFormat === 'standard-pdf'
+              ? 'bg-indigo-600/15 border-indigo-500/60 text-white'
+              : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+          }`}
+        >
+          <div className="flex items-center gap-2 text-xs font-bold">
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            Standard PDF Password (Acrobat Compatible)
+          </div>
+          <p className="text-[11px] text-slate-400 mt-1">
+            ISO 32000-2 AES-256 PDF security handler. Opens directly in Adobe Acrobat, Chrome, Edge &amp; Preview.
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setProtectFormat('qtvault');
+            setSingleFile(null);
+            setError(null);
+            setStatus(null);
+          }}
+          className={`text-left rounded-2xl p-4 border transition ${
+            protectFormat === 'qtvault'
+              ? 'bg-indigo-600/15 border-indigo-500/60 text-white'
+              : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+          }`}
+        >
+          <div className="flex items-center gap-2 text-xs font-bold">
+            <Lock className="w-4 h-4 text-amber-400" />
+            Encrypted Local Vault (.qtvault AES-256-GCM)
+          </div>
+          <p className="text-[11px] text-slate-400 mt-1">
+            Authenticated Web Crypto binary container. Will NOT open in Acrobat — decrypt locally here.
+          </p>
+        </button>
+      </div>
+
+      {protectFormat === 'qtvault' && (
+        <div className="flex items-start gap-2.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3.5 text-xs text-amber-200">
+          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <span>
+            <strong>Decrypt Notice:</strong> <code>.qtvault</code> files use authenticated AES-256-GCM
+            encryption for archival security and cannot be opened directly in Adobe Acrobat. Use
+            <strong> Standard PDF Password</strong> above if recipients need to open the file in a PDF reader.
+          </span>
+        </div>
+      )}
+
       <div className="flex gap-2">
         <button
+          type="button"
           onClick={() => {
             setLockMode('encrypt');
             setSingleFile(null);
@@ -969,9 +1063,11 @@ export default function PdfToolsA({ slug }: { slug: string }) {
               : 'bg-slate-950 text-slate-400 border border-slate-800'
           }`}
         >
-          <Lock className="w-3.5 h-3.5" /> Lock PDF (AES-256-GCM)
+          <Lock className="w-3.5 h-3.5" />
+          {protectFormat === 'standard-pdf' ? 'Protect PDF' : 'Encrypt to .qtvault'}
         </button>
         <button
+          type="button"
           onClick={() => {
             setLockMode('decrypt');
             setSingleFile(null);
@@ -984,7 +1080,8 @@ export default function PdfToolsA({ slug }: { slug: string }) {
               : 'bg-slate-950 text-slate-400 border border-slate-800'
           }`}
         >
-          <Unlock className="w-3.5 h-3.5" /> Unlock .locked PDF
+          <Unlock className="w-3.5 h-3.5" />
+          {protectFormat === 'standard-pdf' ? 'Unlock Protected PDF' : 'Decrypt .qtvault / .locked'}
         </button>
       </div>
 
@@ -993,45 +1090,100 @@ export default function PdfToolsA({ slug }: { slug: string }) {
           singleFile
             ? singleFile.name
             : lockMode === 'encrypt'
-            ? 'Upload PDF to Encrypt & Lock'
-            : 'Upload .locked File to Decrypt'
+            ? 'Upload PDF to Password-Protect'
+            : protectFormat === 'standard-pdf'
+            ? 'Upload Password-Protected PDF to Unlock'
+            : 'Upload .qtvault (or legacy .locked) File to Decrypt'
         }
-        accept={lockMode === 'encrypt' ? 'application/pdf' : '*/*'}
+        accept={protectFormat === 'standard-pdf' || lockMode === 'encrypt' ? 'application/pdf' : '*/*'}
         onFiles={(list) => setSingleFile(list[0] || null)}
       />
 
       <div className="grid sm:grid-cols-2 gap-4 text-xs">
         <div>
-          <label className="block text-slate-400 mb-1">Password</label>
+          <label className="block text-slate-400 mb-1">
+            {protectFormat === 'standard-pdf' && lockMode === 'encrypt'
+              ? 'User Open Password (Required to Open)'
+              : 'Password / Passphrase'}
+          </label>
           <input
             type="password"
             value={lockPass}
             onChange={(e) => setLockPass(e.target.value)}
-            placeholder="Strong encryption passphrase"
+            placeholder="Strong password"
             className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white"
           />
         </div>
-        {lockMode === 'encrypt' && (
+        {protectFormat === 'standard-pdf' && lockMode === 'encrypt' && (
           <div>
-            <label className="block text-slate-400 mb-1">Permission Metadata Notice</label>
+            <label className="block text-slate-400 mb-1">
+              Owner Permissions Password (Optional)
+            </label>
             <input
-              value={ownerNotice}
-              onChange={(e) => setOwnerNotice(e.target.value)}
+              type="password"
+              value={ownerPass}
+              onChange={(e) => setOwnerPass(e.target.value)}
+              placeholder="Defaults to user password if blank"
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white"
             />
           </div>
         )}
       </div>
 
+      {protectFormat === 'standard-pdf' && lockMode === 'encrypt' && (
+        <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
+          <label className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allowPrinting}
+              onChange={(e) => setAllowPrinting(e.target.checked)}
+              className="accent-indigo-500"
+            />
+            <span className="text-slate-200">Allow Printing</span>
+          </label>
+          <label className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allowCopying}
+              onChange={(e) => setAllowCopying(e.target.checked)}
+              className="accent-indigo-500"
+            />
+            <span className="text-slate-200">Allow Text Copying</span>
+          </label>
+          <label className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allowModifying}
+              onChange={(e) => setAllowModifying(e.target.checked)}
+              className="accent-indigo-500"
+            />
+            <span className="text-slate-200">Allow Modifying</span>
+          </label>
+        </div>
+      )}
+
       <Feedback error={error} status={status} />
 
       <button
-        onClick={runPdfVault}
+        type="button"
+        onClick={runPdfProtection}
         disabled={busy || !singleFile || !lockPass}
         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-semibold text-white"
       >
-        {lockMode === 'encrypt' ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
-        {lockMode === 'encrypt' ? 'Encrypt & Download' : 'Decrypt & Restore PDF'}
+        {busy ? (
+          <Loader2 className="w-4 h-4 animate-spin" />
+        ) : lockMode === 'encrypt' ? (
+          <Lock className="w-4 h-4" />
+        ) : (
+          <Unlock className="w-4 h-4" />
+        )}
+        {lockMode === 'encrypt'
+          ? protectFormat === 'standard-pdf'
+            ? 'Protect PDF (AES-256) & Download'
+            : 'Encrypt to .qtvault & Download'
+          : protectFormat === 'standard-pdf'
+          ? 'Unlock PDF & Download'
+          : 'Decrypt & Restore PDF'}
       </button>
     </div>
   );
