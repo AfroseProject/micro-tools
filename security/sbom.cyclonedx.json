@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:b9190e67-9a24-4ccc-9025-8aa8e1752994",
+  "serialNumber": "urn:uuid:11364cb2-9502-4464-b5f4-89e779b1979b",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-10T16:15:15.233Z",
+    "timestamp": "2026-12-28T13:48:07.618Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -15,13 +15,13 @@
       {
         "vendor": "npm",
         "name": "cli",
-        "version": "11.19.0"
+        "version": "11.21.3"
       }
     ],
     "component": {
       "bom-ref": "micro-tools@0.1.0",
       "type": "library",
-      "name": "micro-tools",
+      "name": "QuickTools-Vault-Share",
       "version": "0.1.0",
       "scope": "required",
       "purl": "pkg:npm/micro-tools@0.1.0",

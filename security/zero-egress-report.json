@@ -1,7 +1,9 @@
 {
   "auditId": "AS-QT-07 / QT-G5",
-  "generatedAt": "2026-12-10T16:18:02.683Z",
-  "routesAudited": 101,
+  "generatedAt": "2026-12-28T13:50:57.317Z",
+  "batchScope": "all",
+  "routesAudited": 107,
+  "verticalRoutesAudited": 6,
   "toolRoutesAudited": 100,
   "externalRequestCount": 0,
   "externalRequests": [],

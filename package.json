@@ -2,17 +2,23 @@
   "name": "micro-tools",
   "version": "0.1.0",
   "private": true,
- "scripts": {
+  "scripts": {
     "dev": "npm run sync:pdfjs && next dev",
-    "sync:pdfjs": "node scripts/sync-pdfjs-worker.mjs",
-    "check:gates": "node scripts/check-scale-gates.mjs",
+    "sync:pdfjs": "node scripts/build/sync-pdfjs-worker.mjs",
+    "check:catalog": "node scripts/build/check-catalog-integrity.mjs",
+    "icons:gen": "node scripts/build/generate-pwa-icons.mjs",
     "audit:cve": "npm audit --audit-level=high --omit=dev",
-    "sbom": "node scripts/generate-sbom.mjs",
-    "test:egress": "npx playwright test tests/zero-egress.spec.ts",
-    "prebuild": "npm run sync:pdfjs && npm run check:gates",
+    "sbom": "node scripts/security/generate-sbom.mjs",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --import ./tests/unit/ts-loader.mjs --test tests/unit/*.test.ts",
+    "test:e2e": "npx playwright test tests/e2e/tools-smoke.spec.ts tests/e2e/flagship-functional.spec.ts",
+    "test:egress": "npx playwright test tests/e2e/zero-egress.spec.ts",
+    "test:egress:batch": "node -e \"if(!process.env.QT_AUDIT_BATCH){console.error('Set QT_AUDIT_BATCH=<100..1000> before running test:egress:batch');process.exit(1)}\" && npx playwright test tests/e2e/zero-egress.spec.ts",
+    "prebuild": "npm run sync:pdfjs && npm run check:catalog",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "verify:fast": "npx tsc --noEmit && npm run lint && npm run test:unit"
   },
   "dependencies": {
     "@pdfsmaller/pdf-decrypt": "^1.0.1",

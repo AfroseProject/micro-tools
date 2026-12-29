@@ -10,7 +10,7 @@ export default defineConfig({
     headless: true,
   },
   webServer: {
-    command: 'npm run start -- -H 127.0.0.1 -p 3000',
+    command: 'node scripts/build/start-standalone.mjs',
     url: 'http://127.0.0.1:3000',
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,

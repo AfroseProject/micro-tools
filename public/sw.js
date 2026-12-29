@@ -1,4 +1,5 @@
-const CACHE_NAME = 'quicktools-vault-offline-v2';
+const CACHE_NAME = 'quicktools-vault-offline-v3';
+const MAX_CACHED_ROUTES = 150;
 
 const CORE_PRECACHE = [
   '/',
@@ -7,6 +8,40 @@ const CORE_PRECACHE = [
   '/icon-512.png',
   '/vendor/pdfjs/pdf.worker.min.mjs',
 ];
+
+const CORE_PRECACHE_SET = new Set(CORE_PRECACHE);
+
+function isAssetPathname(pathname) {
+  return (
+    pathname.startsWith('/_next/static/') ||
+    pathname.startsWith('/vendor/') ||
+    pathname.endsWith('.png') ||
+    pathname.endsWith('.svg') ||
+    pathname === '/manifest.webmanifest'
+  );
+}
+
+async function trimRouteCache(cache) {
+  const keys = await cache.keys();
+  const routeKeys = keys.filter((req) => {
+    const p = new URL(req.url).pathname;
+    return !CORE_PRECACHE_SET.has(p) && !isAssetPathname(p);
+  });
+
+  if (routeKeys.length <= MAX_CACHED_ROUTES) return;
+
+  const excess = routeKeys.length - MAX_CACHED_ROUTES;
+  for (let i = 0; i < excess; i++) {
+    await cache.delete(routeKeys[i]);
+  }
+}
+
+async function putRouteWithLru(cache, cleanKey, response) {
+  // Delete and re-insert so CacheStorage preserves recency ordering for LRU eviction
+  await cache.delete(cleanKey);
+  await cache.put(cleanKey, response);
+  await trimRouteCache(cache);
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -45,7 +80,7 @@ self.addEventListener('fetch', (event) => {
     url.hostname === 'localhost' || url.hostname === '127.0.0.1';
 
   // 1. Page navigations (including #qt= shared state URLs):
-  // Network-first when online; falls back to exact pathname cache offline.
+  // Network-first when online; falls back to exact pathname cache offline, capped at MAX_CACHED_ROUTES (LRU).
   if (request.mode === 'navigate') {
     const cleanKey = new Request(url.pathname, { method: 'GET' });
     event.respondWith(
@@ -53,7 +88,7 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(cleanKey, copy));
+            caches.open(CACHE_NAME).then((cache) => putRouteWithLru(cache, cleanKey, copy));
           }
           return response;
         })

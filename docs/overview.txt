@@ -1,0 +1,108 @@
+================================================================================
+QUICKTOOLS VAULT -> "YOUTUBE FOR MICRO-TOOLS"
+Plain-English Overview: What Was Planned, Current State, Why & Path Forward
+Date: December 14, 2026 | Repo Commit: 00b0c8a (main)
+================================================================================
+
+1. WHAT WAS PLANNED (THE BIG IDEA)
+--------------------------------------------------------------------------------
+Step 1 - QuickTools Vault (Ring 1):
+Build a suite of 100 everyday tools (PDF redaction/merge/split, image converters,
+JSON/JWT formatters, encryption, financial calculators) that run 100% inside the
+browser with zero file uploads. Compliance-strict companies (law firms, CPA
+practices, healthcare groups, HR) can self-host it on their internal network
+instead of staff leaking client files to ad-supported cloud sites like Smallpdf
+or iLovePDF.
+
+Step 2 - "YouTube for Micro-Tools" -> Verified Utility Registry (Ring 2):
+Grow beyond our own 100 tools into a platform where outside developers and data
+analysts publish their own browser-local micro-tools, get them automatically
+tested for security and zero data leakage, and allow companies to pull approved
+tools into their private intranets.
+
+Why we refined "YouTube" into a "Verified Utility Registry":
+YouTube runs on ads and open uploads, which would destroy privacy and enterprise
+trust. We keep the best parts of YouTube (instant discovery, categories, creator
+profiles, easy publishing) while funding it through B2B intranet subscriptions
+rather than display ads.
+
+
+2. WHAT IS THE STATE RIGHT NOW (COMMIT 00b0c8a)
+--------------------------------------------------------------------------------
+RING 1 - Core Vault (Built by Us):
+  Status: 100% BUILT & TESTED
+  - 100 modular browser-local tools across 6 categories (128 lazy-loaded chunks)
+  - Strict zero-egress CSP nonce security proxy (src/proxy.ts)
+  - True destructive PDF redaction (rebuilds fresh PDF, strips metadata, burns
+    boxes at 2.2x into flat pixels - verified unextractable by canary E2E test)
+  - Hardened Node 24 Alpine Docker Compose setup (non-root, read-only rootfs,
+    air-gap compatible on a Docker --internal network)
+  - Turnkey IT Security Packet (CycloneDX SBOM with 73 permissive deps, 0 High/
+    Critical CVEs, 0 GPL/AGPL, 101/101 HAR zero-egress proof)
+  - /intranet landing page with 100% client-side 1-page "Forward to IT" PDF brief
+  - Verified: 18/18 unit tests, 100/100 route smoke tests, 7/7 flagship E2E tests
+
+RING 2 - Community / Creator Platform ("YouTube for Micro-Tools"):
+  Status: DESIGNED IN docs/, 0% BUILT IN CODE (intentionally waiting)
+  - Creator accounts, tool.manifest.json publishing, isolated sandbox iframe,
+    and 7-tier Verified Utility Registry are fully specified in docs/ but not
+    yet built in code.
+
+MARKET / CUSTOMER PROOF:
+  Status: E1 CEILING (0 Interviews, 0 Inbound Requests, 0 Paid Pilots)
+
+
+3. WHY WE ARE PAUSING CODE HERE
+--------------------------------------------------------------------------------
+Right now, code is NOT the bottleneck - customer proof is.
+
+- Ring 1 is already a complete, verifiable Phase 1 product.
+- Building Ring 2 (creator accounts, sandboxes, SLSA signing, SAML) before
+  proving real companies will pay $950/yr for the Intranet Vault risks building
+  a complex platform nobody asked for.
+- Live market research showed Stirling-PDF Team costs ~$1/user/mo for PDF-only
+  self-hosting, so we must validate our real commercial wedge in the field:
+  replacing expensive Adobe Acrobat Pro seats ($24-$28/user/mo) + 100 tools
+  across 6 domains + zero server-side file transit + turnkey IT Security Packet.
+
+
+4. THE STEP-BY-STEP PATH TOWARD "YOUTUBE FOR MICRO-TOOLS"
+--------------------------------------------------------------------------------
+[TODAY] Ring 1 Built, Tested & Pushed (00b0c8a)
+   |
+   v
+[STEP 1] Prove B2B Demand (Next 72 hrs - 30 days, $0 new code)
+   - Publish EXP-003 (Show HN + r/selfhosted)
+   - Send EXP-001 (15-20 async DMs to law/CPA/healthcare IT & Ops leads)
+   - Close EXP-002 (target: >= 3 paid $950/yr flat Intranet pilots)
+   - Gate: >= 6/15 pain (G1), >= 15 inbound (G2), >= 3 paid pilots (G3),
+           <= 4 hrs/team/yr support (G4)
+   |
+   v
+[STEP 2] Hardening & Enterprise Polish (Only after Step 1 passes)
+   - Add negative-canary egress test + Docker --internal CI check
+   - Add SLSA cryptographic signing for offline enterprise .tar releases
+   |
+   v
+[STEP 3] Launch Ring 2 Creator Pilot ("YouTube for Micro-Tools" Begins)
+   - Build isolated Ring 2 sandbox (separate origin, opaque iframe,
+     connect-src 'none', schema-validated postMessage bridge)
+   - Build tool.manifest.json + automated CI verification (T1-T4 badges)
+   - Onboard 10-15 founding creators (data analysts, DevOps, OSS tool makers)
+     to publish 20-30 verified community tools
+   |
+   v
+[STEP 4] Full Verified Utility Registry Flywheel
+   - Enterprises subscribe to Ring 1 Core + curated, verified Ring 2 packs
+   - Creators earn revenue share from enterprise distribution (zero ads)
+
+
+IN ONE SENTENCE:
+Today you have a finished, verified Ring 1 Intranet Vault; Step 1 (EXP-003 +
+EXP-001) proves buyers will pay for it, which earns the right to build Step 3
+(Ring 2 - the "YouTube for Micro-Tools" Verified Utility Registry).
+
+================================================================================
+Full Reference Hub: docs/architecture/canonical-blueprint-v4.0.md
+Repository:         https://github.com/buildwithIntelligence/micro-tools
+================================================================================

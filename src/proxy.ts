@@ -16,6 +16,7 @@ export function proxy(request: NextRequest) {
     "media-src 'self' blob: data:",
     "worker-src 'self' blob:",
     "connect-src 'self' blob: data:",
+    "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -36,6 +37,7 @@ export function proxy(request: NextRequest) {
 
   response.headers.set('Content-Security-Policy', cspHeader);
   response.headers.set('X-Content-Type-Options', 'nosniff');
+  response.headers.set('X-DNS-Prefetch-Control', 'off');
   response.headers.set('Referrer-Policy', 'no-referrer');
   response.headers.set(
     'Permissions-Policy',

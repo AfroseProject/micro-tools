@@ -1,10 +1,17 @@
 import type { Metadata, Viewport } from 'next';
-import { getSiteUrl } from '@/config/site';
+import { headers } from 'next/headers';
+import { getSiteUrl } from '@/config/site-config';
 import './globals.css';
-import Footer from '@/components/Footer';
+import Footer from '@/components/layout/Footer';
+
+// Ensure per-request CSP nonces from src/proxy.ts are stamped onto every route's hydration scripts.
+export const dynamic = 'force-dynamic';
 
 export const viewport: Viewport = {
-  themeColor: '#020617',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f8fafc' },
+    { media: '(prefers-color-scheme: dark)', color: '#09090b' },
+  ],
 };
 
 export const metadata: Metadata = {
@@ -38,17 +45,24 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+const THEME_INIT_SCRIPT = `try{if(localStorage.getItem('qt-theme')==='dark'){document.documentElement.classList.add('dark')}}catch{}`;
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
+
   return (
-    <html lang="en">
-      <body className="bg-slate-950 text-slate-100 antialiased min-h-screen flex flex-col">
-      <div className="flex-1 flex flex-col">{children}</div>
-      <Footer />
-    </body>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="bg-background text-foreground antialiased min-h-screen flex flex-col selection:bg-indigo-500/20 selection:text-indigo-700 dark:selection:text-indigo-200">
+        <div className="flex-1 flex flex-col">{children}</div>
+        <Footer />
+      </body>
     </html>
   );
 }

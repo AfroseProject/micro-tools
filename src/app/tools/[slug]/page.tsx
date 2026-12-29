@@ -2,12 +2,15 @@ import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import Navbar from '@/components/Navbar';
-import ToolWorkspace from '@/components/tools/ToolWorkspace';
-import ToolActionBar from '@/components/tools/ToolActionBar';
-import ToolKpiBar from '@/components/tools/ToolKpiBar';
+import Navbar from '@/components/layout/Navbar';
+import ToolWorkspace from '@/components/workspace/ToolWorkspace';
+import ToolActionBar from '@/components/workspace/ToolActionBar';
+import ToolKpiBar from '@/components/workspace/ToolKpiBar';
+import { VerticalIcon } from '@/components/discovery/VerticalIcon';
+import { Badge } from '@/components/ui/Badge';
 import { TOOLS } from '@/config/tools';
-import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
+import { VERTICAL_MAP } from '@/config/verticals';
+import { ArrowLeft, ArrowRight, ShieldCheck, ChevronRight } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,32 +72,61 @@ export default async function ToolPage({
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Navbar />
 
       <script
         type="application/ld+json"
         nonce={nonce}
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+        }}
       />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-6 py-10 space-y-8">
-        <div className="flex items-center justify-between">
-          <Link
-            href="/#tools"
-            className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to All Tools
-          </Link>
-          <span className="text-xs font-mono text-slate-500">
-            #{String(tool.id).padStart(3, '0')} • {tool.category}
-          </span>
-        </div>
+      <main className="flex-1 max-w-5xl w-full mx-auto px-5 sm:px-6 py-8 sm:py-10 space-y-6">
+        <nav className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Link
+              href="/#tools"
+              className="inline-flex items-center gap-1 hover:text-foreground transition shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Tools
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
+            <span className="truncate text-muted-foreground">{tool.category}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Badge variant="success">
+              <ShieldCheck className="w-3 h-3" /> Local Only
+            </Badge>
+            <span className="text-[11px] font-mono text-muted-foreground">
+              #{String(tool.id).padStart(3, '0')}
+            </span>
+          </div>
+        </nav>
 
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-2 border-b border-border/80">
           <div className="space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-black text-white">{tool.name}</h1>
-            <p className="text-sm text-slate-400">{tool.description}</p>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              {tool.name}
+            </h1>
+            <p className="text-sm text-muted-foreground max-w-2xl">{tool.description}</p>
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {tool.verticals.map((vSlug) => {
+                const v = VERTICAL_MAP[vSlug];
+                return (
+                  <Link key={v.slug} href={`/categories/${v.slug}`}>
+                    <Badge
+                      variant="outline"
+                      className={`hover:opacity-85 transition cursor-pointer ${v.pillClass}`}
+                    >
+                      <VerticalIcon iconName={v.iconName} className="w-3 h-3" />
+                      {v.shortName}
+                    </Badge>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
           <ToolActionBar
             slug={tool.slug}
@@ -103,9 +135,9 @@ export default async function ToolPage({
             description={tool.description}
             tech={tool.tech}
           />
-        </div>
+        </header>
 
-        <div className="bg-slate-900/80 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+        <div className="rounded-2xl border border-border bg-surface p-5 sm:p-8 shadow-sm">
           <ToolWorkspace tool={tool} />
         </div>
 
@@ -116,32 +148,34 @@ export default async function ToolPage({
           tech={tool.tech}
         />
 
-        <section className="bg-emerald-950/20 border border-emerald-500/25 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="inline-flex items-center gap-2 text-emerald-300 font-semibold">
+        <section className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 dark:bg-emerald-500/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="inline-flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-medium">
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>Zero-External-Egress Route Isolation Active</span>
           </div>
-          <span className="text-slate-400 font-mono text-[11px]">
-            CSP: connect-src &apos;self&apos; • No third-party scripts, embeds, or external trackers
+          <span className="text-muted-foreground font-mono text-[11px]">
+            CSP: connect-src &apos;self&apos; · frame-src &apos;none&apos; · 0 external trackers
           </span>
         </section>
 
-        <section className="pt-6 border-t border-slate-800/80 space-y-4">
-          <h2 className="text-sm font-bold text-slate-300">More in {tool.category}</h2>
+        <section className="pt-4 border-t border-border/80 space-y-3">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            More in {tool.category}
+          </h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {relatedTools.map((rel) => (
               <Link
                 key={rel.slug}
                 href={`/tools/${rel.slug}`}
-                className="group bg-slate-900/60 hover:bg-slate-900 border border-slate-800 hover:border-indigo-500/50 rounded-2xl p-4 flex flex-col justify-between gap-3 transition"
+                className="group rounded-xl border border-border bg-surface hover:bg-surface-hover hover:border-border-strong p-4 flex flex-col justify-between gap-3 transition"
               >
                 <div className="space-y-1">
-                  <div className="text-xs font-bold text-white group-hover:text-indigo-300 transition">
+                  <div className="text-xs font-semibold text-foreground group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">
                     {rel.name}
                   </div>
-                  <p className="text-[11px] text-slate-400 line-clamp-2">{rel.description}</p>
+                  <p className="text-[11px] text-muted-foreground line-clamp-2">{rel.description}</p>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[11px] text-indigo-400 font-semibold">
+                <span className="inline-flex items-center gap-1 text-[11px] text-indigo-600 dark:text-indigo-400 font-medium">
                   Open <ArrowRight className="w-3 h-3" />
                 </span>
               </Link>

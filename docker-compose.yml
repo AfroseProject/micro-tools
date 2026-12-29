@@ -1,0 +1,21 @@
+services:
+  quicktools-vault:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: quicktools-vault:intranet
+    container_name: quicktools-vault
+    restart: unless-stopped
+    ports:
+      - "${QUICKTOOLS_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SITE_URL: "${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}"
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

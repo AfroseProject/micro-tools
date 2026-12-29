@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     'security/**',
     'playwright-report/**',
     'test-results/**',
+    '.agents/**',
   ]),
   {
     rules: {
